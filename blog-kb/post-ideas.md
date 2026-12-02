@@ -5,16 +5,20 @@ hostnames, VLAN maps, keys, camera positions). Voice: first-person build log, li
 
 ## Homelab / AI (strongest current material)
 
-1. **My AI agents run at home now** — the local-first coaching loop: a 31B model on a workstation
-   GPU does the work, a frontier model reviews and patches its skills/hooks until it graduates to
-   unattended. The "trust ratchet" concept is the hook. Flagship post.
+1. **My AI agents run at home now** — local-first AI work: a mid-size model on a workstation GPU
+   handles bulk reading, triage and first drafts, while a frontier model keeps judgment and review.
+   Includes the first attempt, a local-only coaching loop retired in July 2026 because the small
+   model needed too much patching, and what replaced it: a tiered split (local, mid-tier
+   subscription models, frontier) with personal data kept on the local tier. Flagship post.
 2. **The watchdog that watched the watchman** — an AI monitoring agent missed a 6-day ZFS pool
    outage; a small deterministic shell script now does that job. Honest lessons about where LLMs
    don't belong. Pairs with #1 as the counterweight.
 3. **How I almost lost 130 GB of family photos** — the Immich ZFS mountpoint-shadowing incident:
    what happened, how it was recovered, and the 3-2-1 backup rules it forced.
 4. **Building a smarter Slickdeals** — the wishlist deal-watcher: local embeddings for matching,
-   a vision model verifying listings against their photos, self-built price history.
+   a vision model verifying listings against their photos, self-built price history. The scheduled
+   reviewer ran on the old agent runner, shut down in October 2026 and not rebuilt, so write it as
+   the design plus what I'd change, and check what still runs before claiming results.
 5. **De-clouding the doorbell** — Reolink doorbell + Frigate NVR with local face recognition;
    why cameras live on an isolated network (keep architecture-level only).
 6. **A disc ripper that files its own movies** — the ARM auto-rip → Jellyfin pipeline and its
@@ -22,7 +26,8 @@ hostnames, VLAN maps, keys, camera positions). Voice: first-person build log, li
 7. **Homelab tour 2026** — Proxmox + LXC + reverse proxy + SSO architecture; the "why self-host"
    essay that anchors the whole category.
 8. **I let an AI manage my smart home** — Claude managing Home Assistant dashboards/automations
-   under a tiered-trust policy; what it's allowed to touch and why.
+   under a tiered-trust policy; what it's allowed to touch and why. It now works directly in
+   Claude sessions; the scheduled agent runner it once used is gone.
 
 ## Home / workshop
 
