@@ -22,5 +22,5 @@ rules:
     ignore:
       # GitHub Pages deploys need pages: write and id-token: write; both are
       # the documented minimum for actions/deploy-pages.
-      - deploy.yml:11
-      - deploy.yml:55
+      - deploy.yml:13
+      - deploy.yml:14
