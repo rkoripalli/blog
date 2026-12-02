@@ -1,0 +1,26 @@
+# Accepted zizmor findings (HOM-2174, HOM-1988). Each entry needs a reason.
+# All entries are in deploy.yml, which this PR deliberately leaves unedited
+# (deploy.yml edits need Sam + Clip sign-off). Proposal: pin deploy.yml's
+# actions to SHAs in a separate PR and drop the unpinned-uses entries.
+rules:
+  unpinned-uses:
+    ignore:
+      # Tag-pinned GitHub-owned actions in the Pages deploy workflow.
+      - deploy.yml:26
+      - deploy.yml:28
+      - deploy.yml:33
+      - deploy.yml:41
+      - deploy.yml:62
+      - deploy.yml:65
+  bot-conditions:
+    ignore:
+      # HOM-544 deploy gate. Trigger is push to main only, so github.actor is
+      # whoever pushed to main (Rohan or Ada's merge bot); a fork or PR cannot
+      # set it. Review again if the trigger ever widens.
+      - deploy.yml:49
+  excessive-permissions:
+    ignore:
+      # GitHub Pages deploys need pages: write and id-token: write; both are
+      # the documented minimum for actions/deploy-pages.
+      - deploy.yml:11
+      - deploy.yml:55

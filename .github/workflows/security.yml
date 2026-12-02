@@ -1,0 +1,148 @@
+name: Security
+
+# Deterministic security checks Sentinel Sam used to do by hand on every PR
+# review (HOM-1403). Copied from the pulpitpoint (Node) template for blog
+# (HOM-2174): no Python jobs, so no `deps` or `sast`. Runs on a GitHub-hosted
+# runner only.
+#
+#   secrets    gitleaks over the PR's own commits (values redacted in logs)
+#   workflows  zizmor over .github/workflows (pull_request_target, template
+#              injection, persist-credentials, unpinned actions, permissions)
+#   npm-audit  npm audit (critical) over package-lock.json
+#   diff-rules added lines only: XSS sinks, private data in tests/fixtures,
+#              new security opt-out markers (nosec, gitleaks:allow),
+#              any edit to an ignore list (zizmor.yml, .gitleaksignore)
+#
+# Goal: green = no hand security review needed; red = triage the failing job.
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        run: |
+          curl -sSfL -o gitleaks.tgz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar -xzf gitleaks.tgz gitleaks
+          rm gitleaks.tgz
+      # Scans only the commits this PR adds. --redact keeps secret values
+      # out of the job log; a finding fails the job.
+      - name: gitleaks (PR commits)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: ./gitleaks git --no-banner --redact --exit-code 1 --log-opts="${BASE_SHA}..${HEAD_SHA}" .
+
+  workflows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Install zizmor
+        run: pip install zizmor==1.33.1
+      # --offline: no GitHub token needed. Medium and up fails the job.
+      # Accepted findings live in .github/zizmor.yml, each with a reason.
+      - name: zizmor
+        run: |
+          cfg=()
+          [ -f .github/zizmor.yml ] && cfg=(--config .github/zizmor.yml)
+          zizmor --offline --min-severity medium --format github "${cfg[@]}" .github/workflows
+
+  npm-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      # Reads the lockfile only; no install, no install scripts. Critical
+      # advisories fail the job.
+      - name: npm audit
+        run: npm audit --package-lock-only --audit-level=critical
+
+  # Pattern rules on the lines this PR adds. Reports file:line and rule only,
+  # never the matched text, so personal values don't end up in the log.
+  diff-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # ignore-list: these files switch checks off, so an edit to any of them
+      # fails here and gets a hand review (HOM-1452). Runs first; the
+      # added-line rules below still run when it fails.
+      - name: Ignore-list edits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Bootstrap: the PR that first adds this workflow also adds its
+          # reviewed baselines. Once security.yml is on main this never skips.
+          if ! git cat-file -e "$BASE_SHA:.github/workflows/security.yml" 2>/dev/null; then
+            echo "::notice::ignore-list: security.yml is new in this PR, baselines reviewed on the rollout PR"
+            exit 0
+          fi
+          lists=(.github/zizmor.yml .gitleaksignore .gitleaks.toml)
+          git diff --name-only --no-renames "$BASE_SHA" "$HEAD_SHA" -- "${lists[@]}" > ignore-lists.txt
+          while read -r f; do
+            echo "::error file=$f::ignore-list: edit to a security ignore list, needs Sam's hand review"
+          done < ignore-lists.txt
+          [ ! -s ignore-lists.txt ]
+      - name: Added-line rules
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff --unified=0 --no-color "$BASE_SHA" "$HEAD_SHA" -- . ':(exclude).github/workflows/security.yml' > pr.diff
+          awk '
+            BEGIN { bad = 0 }
+            /^\+\+\+ / { file = substr($0, 7); next }
+            /^@@ / { split($3, a, ","); line = substr(a[1], 2) - 1; next }
+            /^\+/ {
+              line++; text = substr($0, 2)
+              # xss-sink: HTML/JS/Jinja sinks that bypass escaping.
+              if (file ~ /\.(html|js|ts|jsx|tsx|j2|jinja)$/ &&
+                  text ~ /(\.(innerHTML|outerHTML)[ \t]*\+?=|insertAdjacentHTML\(|document\.write\(|(^|[^A-Za-z_.])eval\(|new Function\(|\|[ \t]*safe([^A-Za-z_]|$)|autoescape[ \t]+false)/)
+                { printf "::error file=%s,line=%d::xss-sink: new HTML sink, use textContent or escape\n", file, line; bad = 1 }
+              # private-data: LAN IPs, real domains, emails in tests and fixtures.
+              if (file ~ /(^|\/)(tests?|fixtures?)\// &&
+                  text ~ /(192\.168\.[0-9]+\.[0-9]+|rohan\.house|koripalli|[A-Za-z0-9._%+-]+@(gmail|outlook|yahoo|icloud|hotmail)\.com)/)
+                { printf "::error file=%s,line=%d::private-data: LAN IP, real domain or personal email in test data\n", file, line; bad = 1 }
+              # suppression: a new inline opt-out needs a person to look.
+              if (text ~ /(#[ \t]*nosec|gitleaks:allow|noqa:[ \t]*S[0-9])/)
+                { printf "::error file=%s,line=%d::suppression: new security opt-out marker\n", file, line; bad = 1 }
+              next
+            }
+            END { exit bad }
+          ' pr.diff
