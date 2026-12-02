@@ -12,6 +12,14 @@ rules:
       - deploy.yml:41
       - deploy.yml:62
       - deploy.yml:65
+  artipacked:
+    ignore:
+      # deploy.yml checkouts keep the default credential persistence. The
+      # build job uploads only ./dist (not the workspace), and the deploy job
+      # uploads nothing, so the .git credentials never reach an artifact.
+      # Fix belongs in a deploy.yml PR (persist-credentials: false).
+      - deploy.yml:25
+      - deploy.yml:61
   bot-conditions:
     ignore:
       # HOM-544 deploy gate. Trigger is push to main only, so github.actor is
