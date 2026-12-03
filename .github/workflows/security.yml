@@ -31,7 +31,7 @@ env:
 
 jobs:
   secrets:
-    runs-on: ubuntu-latest
+    runs-on: [ci]
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,7 +54,7 @@ jobs:
         run: ./gitleaks git --no-banner --redact --exit-code 1 --log-opts="${BASE_SHA}..${HEAD_SHA}" .
 
   workflows:
-    runs-on: ubuntu-latest
+    runs-on: [ci]
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,7 +74,7 @@ jobs:
           zizmor --offline --min-severity medium --format github "${cfg[@]}" .github/workflows
 
   npm-audit:
-    runs-on: ubuntu-latest
+    runs-on: [ci]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,7 +91,7 @@ jobs:
   # Pattern rules on the lines this PR adds. Reports file:line and rule only,
   # never the matched text, so personal values don't end up in the log.
   diff-rules:
-    runs-on: ubuntu-latest
+    runs-on: [ci]
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
