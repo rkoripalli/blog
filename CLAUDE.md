@@ -11,6 +11,7 @@ Live: `https://rkoripalli.github.io/blog/` (GitHub Pages project site — the ro
 - **Astro** (static output) with a custom **Blueprint** theme. Node 22+, `npm ci` after a fresh clone.
   Migrated from Hugo + PaperMod on 2026-11-13; the old Hugo files are parked in
   `_Delete-me-2026-11-13/hugo/` (not built, safe to delete once o confirms).
+- `package.json` pins `overrides: { "css-what": "8.1.0" }` (HOM-3285). Astro pulls `svgo` > `css-select` > `css-what` 7.0.0, which `npm audit` flags (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff). Override is in place; 8.1.0 is ESM-only, needs Node >= 20.19. Drop it once svgo ships a fixed css-what.
 - Local preview: `npm run dev` → `http://localhost:4321/blog/` (note the `/blog/` base).
   `npm run build` writes `dist/`.
 - Config: `astro.config.mjs` (`site`, `base: '/blog'`, `trailingSlash: 'always'`). Site-wide text
