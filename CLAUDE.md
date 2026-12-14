@@ -15,6 +15,12 @@ Live: `https://rkoripalli.github.io/blog/` (GitHub Pages project site — the ro
   `npm run build` writes `dist/`.
 - Config: `astro.config.mjs` (`site`, `base: '/blog'`, `trailingSlash: 'always'`). Site-wide text
   (title, tagline, Buttondown username, social links) lives in `src/lib/site.ts`.
+- Dependency pins (checked 2026-12-14, HOM-3281):
+  - **TypeScript stays on 6.x.** `@astrojs/check` 0.9.12 peers on `typescript ^5 || ^6`, so `npm ci` fails on 7.
+    `.github/dependabot.yml` ignores `typescript` 7.x (HOM-3159); drop that ignore once `@astrojs/check` allows 7.
+  - **css-what.** Astro pulls `svgo` 4.1.0 > `css-select` 6 > `css-what` 7.0.0, which npm audit flags (fixed in 8.1.0).
+    The fix used in the bagels repo is `"overrides": { "css-what": "8.1.0" }` in `package.json`; 8.1.0 has the same API
+    but is ESM-only and needs Node >= 20.19 (this repo is on Node 22). Not applied here yet: HOM-3285.
 
 ### Layout of the repo
 
